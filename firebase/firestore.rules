@@ -1,0 +1,170 @@
+rules_version = '2';
+
+// MealBox Firestore Security Rules
+// Implements the Security Architecture Document (SAD) v1.0
+// Principles: Zero Trust, Least Privilege, Defense in Depth, Fail Securely.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Helper functions ----------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Role is stored as a custom claim on the auth token, set by a Cloud
+    // Function when a user's role changes (never trust a client-writable
+    // Firestore field for authorization decisions).
+    function role() {
+      return isSignedIn() ? request.auth.token.role : null;
+    }
+
+    function isAdmin() {
+      return role() == 'admin' || role() == 'superAdmin';
+    }
+
+    function isSupport() {
+      return role() == 'support' || isAdmin();
+    }
+
+    function isProviderOwner(providerId) {
+      return isSignedIn() && request.auth.token.providerId == providerId;
+    }
+
+    // ---------- users ----------
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId);
+      // Customers may update their own profile, but never their own `role`
+      // or `status` field - those are Cloud-Function-only (admin actions).
+      allow update: if isOwner(userId)
+                    && !request.resource.data.diff(resource.data).affectedKeys()
+                         .hasAny(['role', 'status', 'uid']);
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- providers ----------
+    match /providers/{providerId} {
+      allow read: if true; // public discovery
+      allow create: if isSignedIn(); // provider onboarding request; starts status=pending
+      allow update: if isProviderOwner(providerId) || isAdmin();
+      allow delete: if isAdmin();
+
+      match /documents/{docId} {
+        // Verification documents (GST, license, ID proof) are private.
+        allow read: if isProviderOwner(providerId) || isAdmin();
+        allow write: if isProviderOwner(providerId) || isAdmin();
+      }
+    }
+
+    // ---------- meal_plans ----------
+    match /meal_plans/{mealPlanId} {
+      allow read: if true; // public browsing
+      allow write: if isProviderOwner(resource.data.providerId) || isAdmin();
+      allow create: if isProviderOwner(request.resource.data.providerId) || isAdmin();
+
+      match /daily_menu/{menuId} {
+        allow read: if true;
+        allow write: if isProviderOwner(get(/databases/$(database)/documents/meal_plans/$(mealPlanId)).data.providerId)
+                     || isAdmin();
+      }
+    }
+
+    // ---------- orders ----------
+    // Per the DDD/SAD: the client may only CREATE a pending order request.
+    // All status transitions (accepted, delivered, cancelled, etc.) and any
+    // field tied to payment happen exclusively via Cloud Functions using the
+    // Admin SDK, which bypasses these rules - so we deliberately do not allow
+    // client-side updates here at all.
+    match /orders/{orderId} {
+      allow read: if isOwner(resource.data.customerId)
+                  || isProviderOwner(resource.data.providerId)
+                  || isSupport();
+      allow create: if isOwner(request.resource.data.customerId)
+                    && request.resource.data.status == 'pending'
+                    && request.resource.data.paymentId == '';
+      allow update: if false;  // Cloud Functions only (Admin SDK bypasses rules)
+      allow delete: if false;
+    }
+
+    // ---------- subscriptions ----------
+    match /subscriptions/{subscriptionId} {
+      allow read: if isOwner(resource.data.customerId)
+                  || isProviderOwner(resource.data.providerId)
+                  || isSupport();
+      allow write: if false; // Cloud Functions only - activated after payment verification
+    }
+
+    // ---------- payments ----------
+    // Read-only from the client, always. Written only by Cloud Functions
+    // after verifying the Razorpay signature server-side (SAD section 8).
+    match /payments/{paymentId} {
+      allow read: if isOwner(resource.data.customerId)
+                  || isProviderOwner(resource.data.providerId)
+                  || isAdmin();
+      allow write: if false;
+    }
+
+    // ---------- reviews ----------
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isOwner(request.resource.data.customerId);
+      allow update: if false; // reviews are immutable once created
+      allow delete: if isAdmin();
+    }
+
+    // ---------- favorites ----------
+    match /favorites/{favoriteId} {
+      allow read, write: if isOwner(resource.data.customerId)
+                          || isOwner(request.resource.data.customerId);
+    }
+
+    // ---------- notifications ----------
+    match /notifications/{notificationId} {
+      allow read: if isOwner(resource.data.userId);
+      allow update: if isOwner(resource.data.userId)
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
+      allow create, delete: if false; // Cloud Functions only
+    }
+
+    // ---------- support_tickets ----------
+    match /support_tickets/{ticketId} {
+      allow read: if isOwner(resource.data.userId) || isSupport();
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isSupport();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- reference/config data ----------
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /cities/{cityId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /banners/{bannerId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /app_settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Fail securely: anything not explicitly matched above is denied.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

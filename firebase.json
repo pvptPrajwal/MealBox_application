@@ -1,0 +1,40 @@
+{
+  "flutter": {
+    "platforms": {
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "mealbox-e52f1",
+          "configurations": {
+            "android": "1:320588138746:android:5eb8ae74b77351e3b9a143",
+            "ios": "1:320588138746:ios:7949182c2b387380b9a143",
+            "macos": "1:320588138746:ios:7949182c2b387380b9a143",
+            "web": "1:320588138746:web:70d375dc18ff188cb9a143",
+            "windows": "1:320588138746:web:147595747b71fba3b9a143"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firebase/firestore.rules",
+    "indexes": "firebase/firestore.indexes.json"
+  },
+  "storage": {
+    "rules": "firebase/storage.rules"
+  },
+  "emulators": {
+    "auth": {
+      "port": 9099
+    },
+    "firestore": {
+      "port": 8090
+    },
+    "storage": {
+      "port": 9199
+    },
+    "ui": {
+      "enabled": true,
+      "port": 4000
+    }
+  }
+}

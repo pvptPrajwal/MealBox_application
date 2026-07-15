@@ -1,0 +1,53 @@
+rules_version = '2';
+
+// MealBox Firebase Storage Rules - implements SAD section 11 (File Upload Security)
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidImage() {
+      return request.resource.contentType.matches('image/(jpeg|png|webp)')
+             && request.resource.size < 5 * 1024 * 1024; // 5 MB
+    }
+
+    function isValidDocument() {
+      return (request.resource.contentType.matches('image/(jpeg|png|webp)')
+              || request.resource.contentType == 'application/pdf')
+             && request.resource.size < 10 * 1024 * 1024; // 10 MB
+    }
+
+    // User profile photos
+    match /users/{userId}/profile.jpg {
+      allow read: if true;
+      allow write: if isOwner(userId) && isValidImage();
+    }
+
+    // Provider verification documents (GST, license, ID proof) - private
+    match /providers/{providerId}/documents/{fileName} {
+      allow read: if isSignedIn() && request.auth.token.providerId == providerId
+                  || request.auth.token.role in ['admin', 'superAdmin'];
+      allow write: if isSignedIn() && request.auth.token.providerId == providerId
+                   && isValidDocument();
+    }
+
+    // Provider profile / meal plan images - public
+    match /providers/{providerId}/images/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn() && request.auth.token.providerId == providerId
+                   && isValidImage();
+    }
+
+    // Fail securely: deny everything else by default.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
