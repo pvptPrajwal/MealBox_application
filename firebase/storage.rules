@@ -1,53 +1,32 @@
 rules_version = '2';
-
-// MealBox Firebase Storage Rules - implements SAD section 11 (File Upload Security)
-
 service firebase.storage {
   match /b/{bucket}/o {
-
-    function isSignedIn() {
-      return request.auth != null;
+    function active() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'phone'
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.status == 'active';
     }
-
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+    function kitchen(id) {
+      return request.auth.token.get('role','') == 'provider' && request.auth.token.get('providerId','') == id
+        && firestore.get(/databases/(default)/documents/providers/$(id)).data.status == 'verified';
     }
-
-    function isValidImage() {
-      return request.resource.contentType.matches('image/(jpeg|png|webp)')
-             && request.resource.size < 5 * 1024 * 1024; // 5 MB
+    function image() {
+      return request.resource.size > 0 && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
     }
-
-    function isValidDocument() {
-      return (request.resource.contentType.matches('image/(jpeg|png|webp)')
-              || request.resource.contentType == 'application/pdf')
-             && request.resource.size < 10 * 1024 * 1024; // 10 MB
+    match /users/{uid}/profile.jpg {
+      allow read, delete: if active() && request.auth.uid == uid;
+      allow create, update: if active() && request.auth.uid == uid && image()
+        && request.resource.contentType == 'image/jpeg';
     }
-
-    // User profile photos
-    match /users/{userId}/profile.jpg {
-      allow read: if true;
-      allow write: if isOwner(userId) && isValidImage();
+    match /providers/{id}/images/{file} {
+      allow read: if active();
+      allow create, update: if active() && kitchen(id) && image() && file.matches('[A-Za-z0-9_-]{1,64}[.](jpg|png|webp)');
+      allow delete: if active() && kitchen(id);
     }
-
-    // Provider verification documents (GST, license, ID proof) - private
-    match /providers/{providerId}/documents/{fileName} {
-      allow read: if isSignedIn() && request.auth.token.providerId == providerId
-                  || request.auth.token.role in ['admin', 'superAdmin'];
-      allow write: if isSignedIn() && request.auth.token.providerId == providerId
-                   && isValidDocument();
+    match /providers/{id}/documents/{file} {
+      allow read: if active() && (request.auth.token.get('role','') in ['admin','superAdmin'] || kitchen(id));
+      // No direct document uploads until a private scanning flow is configured.
     }
-
-    // Provider profile / meal plan images - public
-    match /providers/{providerId}/images/{fileName} {
-      allow read: if true;
-      allow write: if isSignedIn() && request.auth.token.providerId == providerId
-                   && isValidImage();
-    }
-
-    // Fail securely: deny everything else by default.
-    match /{allPaths=**} {
-      allow read, write: if false;
-    }
+    match /{path=**} { allow read, write: if false; }
   }
 }

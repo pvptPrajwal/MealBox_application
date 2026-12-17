@@ -35,6 +35,21 @@
     "ui": {
       "enabled": true,
       "port": 4000
+    },
+    "functions": {
+      "port": 5001
     }
+  },
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs22",
+    "ignore": [
+      "node_modules",
+      ".git",
+      "test",
+      "*.log",
+      ".secret.local",
+      ".env*"
+    ]
   }
 }

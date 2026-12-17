@@ -20,3 +20,17 @@ firebase-debug.log
 # Secrets
 *.env
 .env
+
+node_modules/
+*debug.log
+*.log
+*.env.*
+.secret.local
+*.pem
+*.jks
+*.keystore
+key.properties
+*serviceAccount*.json
+*service-account*.json
+*firebase-adminsdk*.json
+config.local.json
