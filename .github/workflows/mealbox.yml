@@ -26,20 +26,14 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: dart format --line-length 100 lib test
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dart-sources
-          path: |
-            lib
-            test
-            pubspec.lock
-          retention-days: 1
       - run: dart analyze lib test
       - run: flutter test
-        id: widget_tests
+      - name: Configure Gradle on the disposable runner
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp tool/ci-mirror.gradle "$HOME/.gradle/init.d/"
+          echo 'org.gradle.workers.max=3' >> "$HOME/.gradle/gradle.properties"
       - run: flutter build apk --debug --dart-define=MEALBOX_MODE=demo
-        if: success() || steps.widget_tests.outcome == 'failure'
       - uses: actions/upload-artifact@v4
         with:
           name: MealBox-demo
@@ -61,4 +55,10 @@ jobs:
           java-version: '21'
       - run: npm --prefix functions install --ignore-scripts
       - run: npm --prefix functions test
-      - run: npx --yes firebase-tools@14 emulators:exec --project demo-mealbox --only firestore "node --test functions/test/rules.cjs"
+      - run: node -e "require('./functions/index.js')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-lock
+          path: functions/package-lock.json
+          retention-days: 1
+      - run: npx --yes firebase-tools@14 emulators:exec --project demo-mealbox --only firestore "node --test functions/test/rules.cjs functions/test/service.cjs"

@@ -15,8 +15,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (mode == 'demo') {
     final demo = DemoRepository();
-    runApp(ProviderScope(overrides: [marketProvider.overrideWithValue(demo)],
-      child: const MealBoxApp(demo: true)));
+    runApp(ProviderScope(
+        overrides: [marketProvider.overrideWithValue(demo)], child: const MealBoxApp(demo: true)));
     return;
   }
   try {
@@ -30,7 +30,10 @@ Future<void> main() async {
     FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: false);
     runApp(const ProviderScope(child: MealBoxApp()));
   } catch (_) {
-    runApp(const MaterialApp(home: Scaffold(body: Center(child: Padding(
+    runApp(const MaterialApp(
+        home: Scaffold(
+            body: Center(
+                child: Padding(
       padding: EdgeInsets.all(28),
       child: Text('MealBox could not start. Check the Firebase configuration and try again.'),
     )))));
@@ -44,10 +47,16 @@ class MealBoxApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (demo) {
-      return MaterialApp(title: 'MealBox • Demo', theme: mealTheme,
-        debugShowCheckedModeBanner: false, home: const MarketScreen());
+      return MaterialApp(
+          title: 'MealBox • Demo',
+          theme: mealTheme,
+          debugShowCheckedModeBanner: false,
+          home: const MarketScreen());
     }
-    return MaterialApp.router(title: 'MealBox', theme: mealTheme,
-      debugShowCheckedModeBanner: false, routerConfig: ref.watch(routerProvider));
+    return MaterialApp.router(
+        title: 'MealBox',
+        theme: mealTheme,
+        debugShowCheckedModeBanner: false,
+        routerConfig: ref.watch(routerProvider));
   }
 }

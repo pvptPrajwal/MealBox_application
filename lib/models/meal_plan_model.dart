@@ -58,7 +58,8 @@ class MealPlanModel {
       'price': price,
       'deliveryIncluded': deliveryIncluded,
       'available': available,
-      'createdAt': createdAt != null ? Timestamp.fromDate(createdAt!) : FieldValue.serverTimestamp(),
+      'createdAt':
+          createdAt != null ? Timestamp.fromDate(createdAt!) : FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     };
   }

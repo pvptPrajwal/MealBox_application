@@ -3,7 +3,18 @@ import '../models/meal_plan_model.dart';
 import '../models/provider_model.dart';
 
 typedef Json = Map<String, dynamic>;
-enum Feed { kitchens, meals, saved, orders, notices, applications, kitchenOrders, kitchenMeals, application }
+
+enum Feed {
+  kitchens,
+  meals,
+  saved,
+  orders,
+  notices,
+  applications,
+  kitchenOrders,
+  kitchenMeals,
+  application
+}
 
 class Entry {
   final String id;
@@ -29,10 +40,12 @@ class Dish {
   int get count => mealsIn(plan.duration);
   String get image => mealImage(plan.image);
   bool matches(String query, String type) {
-    final content = [plan.title, plan.description, kitchen.address, kitchen.businessName].join(' ').toLowerCase();
+    final content = [plan.title, plan.description, kitchen.address, kitchen.businessName]
+        .join(' ')
+        .toLowerCase();
     if (!content.contains(query.trim().toLowerCase())) return false;
     return switch (type) {
-      'Veg' => ['veg','jain'].contains(plan.mealType),
+      'Veg' => ['veg', 'jain'].contains(plan.mealType),
       'Non-veg' => plan.mealType == 'non_veg',
       'Weekly' => plan.duration == 'weekly',
       'Monthly' => plan.duration == 'monthly',
@@ -42,9 +55,10 @@ class Dish {
   }
 }
 
-String mealImage(int n) => 'assets/images/${n.clamp(0,5)}.webp';
-int mealsIn(String duration) => switch (duration) {'weekly' => 7, 'monthly' => 30, _ => 1};
-String period(String d) => switch (d) {'weekly' => '7 days', 'monthly' => '30 days', _ => '1 meal'};
+String mealImage(int n) => 'assets/images/${n.clamp(0, 5)}.webp';
+int mealsIn(String duration) => switch (duration) { 'weekly' => 7, 'monthly' => 30, _ => 1 };
+String period(String d) =>
+    switch (d) { 'weekly' => '7 days', 'monthly' => '30 days', _ => '1 meal' };
 String money(num value) => '₹${value.toStringAsFixed(0)}';
 
 abstract class MarketRepository {
@@ -66,7 +80,9 @@ final feedProvider = StreamProvider.autoDispose.family<List<Entry>, Feed>((ref, 
 
 List<Dish> joinMenu(List<Entry> kitchens, List<Entry> plans) {
   final byId = {for (final k in kitchens) k.id: ProviderModel.fromMap(k.data, k.id)};
-  return plans.map((e) => MealPlanModel.fromMap(e.data, e.id))
-    .where((p) => p.available && p.deliveryIncluded && byId[p.providerId]?.status == 'verified')
-    .map((p) => Dish(p, byId[p.providerId]!)).toList();
+  return plans
+      .map((e) => MealPlanModel.fromMap(e.data, e.id))
+      .where((p) => p.available && p.deliveryIncluded && byId[p.providerId]?.status == 'verified')
+      .map((p) => Dish(p, byId[p.providerId]!))
+      .toList();
 }

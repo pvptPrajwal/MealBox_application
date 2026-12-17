@@ -24,8 +24,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       final auth = ref.read(authStateProvider);
       final step = ref.read(authControllerProvider).step;
       final otp = step == AuthStep.enterOtp || step == AuthStep.verifying;
-      final target = auth.isLoading ? '/splash' : auth.valueOrNull != null
-          ? '/home' : otp ? '/otp' : '/login';
+      final target = auth.isLoading
+          ? '/splash'
+          : auth.valueOrNull != null
+              ? '/home'
+              : otp
+                  ? '/otp'
+                  : '/login';
       return state.matchedLocation == target ? null : target;
     },
     routes: [

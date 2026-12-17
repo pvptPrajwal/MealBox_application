@@ -33,7 +33,9 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: authState.isLoading ? null : () => ref.read(authControllerProvider.notifier).resetToPhoneEntry(),
+          onPressed: authState.isLoading
+              ? null
+              : () => ref.read(authControllerProvider.notifier).resetToPhoneEntry(),
         ),
       ),
       body: SafeArea(
@@ -46,7 +48,10 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
               children: [
                 Text(
                   'Verify your number',
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
+                  style: Theme.of(context)
+                      .textTheme
+                      .headlineMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
                 Text(
