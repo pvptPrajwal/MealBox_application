@@ -26,14 +26,20 @@ test('Firestore transactions provision a kitchen, capture once and advance the s
   await svc.manage(assigned,{action:'publish',title:'Test menu',description:'Rice and dal',
     image:0,price:700,duration:'weekly',mealType:'veg'});
   const plans=await db.collection('meal_plans').where('providerId','==',assigned.providerId).get();
-  const gateway={key:'test',secret:'test-fixture',create:async()=>'order_Test',
+  const gateway={mode:'test',key:'test',secret:'test-fixture',create:async()=>'order_Test',
     payment:async()=>({id:'pay_Test',order_id:'order_Test',currency:'INR',amount:70000,
       captured:true,status:'captured',amount_refunded:0})};
   const {orderId}=await svc.begin(buyer,{address:'12 College Road',requestId:'f'.repeat(32),
     mealPlanId:plans.docs[0].id,expectedPrice:700},gateway);
   const proof={orderId,paymentId:'pay_Test',signature:createHmac('sha256',gateway.secret)
     .update('order_Test|pay_Test').digest('hex')};
-  await Promise.all([svc.verify(buyer,proof,gateway),svc.verify(buyer,proof,gateway)]);
+  const body=Buffer.from(JSON.stringify({event:'payment.captured',
+    payload:{payment:{entity:await gateway.payment()}}}));
+  const hookSecret='fixture-only-webhook';
+  const signature=createHmac('sha256',hookSecret).update(body).digest('hex');
+  await Promise.all([svc.verify(buyer,proof,gateway),svc.webhook(body,signature,hookSecret,gateway)]);
+  await svc.verify(buyer,proof,gateway);
+  assert.equal((await db.doc('payments/pay_Test').get()).get('paymentMode'),'test');
   const notices=await db.collection('notifications').where('userId','==',buyer.uid).get();
   assert.equal(notices.size,1);
   const subscription=db.doc('subscriptions/'+orderId);

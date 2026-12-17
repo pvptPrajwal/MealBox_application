@@ -63,8 +63,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Validate the PowerShell setup with a synthetic config
+        shell: pwsh
+        run: ./tool/check-phone-setup.ps1
       - run: npm --prefix functions ci --ignore-scripts
       - run: npm --prefix functions test
       - run: node -e "require('./functions/index.js')"
-      - run: npx --yes firebase-tools@15 emulators:exec --project demo-mealbox --only firestore,storage "node --test functions/test/rules.cjs functions/test/service.cjs functions/test/storage.cjs"
+      - run: npx --yes firebase-tools@15 emulators:exec --project demo-mealbox --only auth,firestore,storage "node --test functions/test/phone.cjs functions/test/rules.cjs functions/test/service.cjs functions/test/storage.cjs"
       - run: npm --prefix functions audit --audit-level=moderate

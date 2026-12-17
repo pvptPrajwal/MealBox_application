@@ -3,7 +3,7 @@ const {initializeApp} = require('firebase-admin/app');
 const {getFirestore} = require('firebase-admin/firestore');
 const {getAuth} = require('firebase-admin/auth');
 const {onCall, onRequest, HttpsError} = require('firebase-functions/v2/https');
-const {defineSecret} = require('firebase-functions/params');
+const {defineSecret, defineString} = require('firebase-functions/params');
 const {Fault} = require('./domain');
 const {marketplace} = require('./service');
 const {razorpay} = require('./gateway');
@@ -13,7 +13,8 @@ const service = marketplace(getFirestore(),getAuth());
 const key = defineSecret('RAZORPAY_KEY_ID');
 const secret = defineSecret('RAZORPAY_KEY_SECRET');
 const webhookSecret = defineSecret('RAZORPAY_WEBHOOK_SECRET');
-const gateway = () => razorpay(key.value(),secret.value());
+const paymentMode = defineString('RAZORPAY_MODE', {default:'test'});
+const gateway = () => razorpay(key.value(),secret.value(),paymentMode.value());
 const options = {region:'asia-south1', maxInstances:10, timeoutSeconds:45};
 
 function callable(name, limit, payments = false) {

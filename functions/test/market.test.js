@@ -30,7 +30,7 @@ function fixture() {
       return value;
     }
   };
-  const gateway={key:'test',secret:'unit-test',create:async money=>{
+  const gateway={mode:'test',key:'test',secret:'unit-test',create:async money=>{
     assert.equal(money,70000); calls++; return 'order_B';
   },payment:async()=>captured};
   const claims={};
@@ -136,4 +136,21 @@ test('providers cannot approve themselves, assign roles or edit someone else’s
   await assert.rejects(f.service.manage({uid:'buyer',...f.claims.buyer},{action:'availability',mealPlanId:'p',available:false}));
   await f.service.manage(cook,{action:'availability',mealPlanId:'p',available:false});
   assert(!f.rows.get('meal_plans/p').available);
+});
+
+test('declined and cross-environment confirmations cannot unlock meals',async()=>{
+  const f=fixture(), {orderId}=await f.begin();
+  const proof=f.proof(orderId);
+  const other={...f.gateway,mode:'live'};
+  await assert.rejects(f.service.begin(buyer,payload,other),{code:'failed-precondition'});
+  await assert.rejects(f.service.verify(buyer,proof,other),{code:'failed-precondition'});
+  const bytes=Buffer.from(JSON.stringify({event:'payment.captured',payload:{payment:{entity:captured}}}));
+  await assert.rejects(f.service.webhook(bytes,digest(bytes),'unit-test',other),{code:'failed-precondition'});
+  const declined={...f.gateway,payment:async()=>({...captured,status:'failed',captured:false})};
+  await assert.rejects(f.service.verify(buyer,proof,declined),{code:'failed-precondition'});
+  assert.equal(f.rows.get('orders/'+orderId).paid,false);
+  assert(!f.rows.has('subscriptions/'+orderId));
+  assert(!f.rows.has('payments/pay_A'));
+  await f.service.verify(buyer,proof,f.gateway);
+  assert.equal(f.rows.get('payments/pay_A').paymentMode,'test');
 });

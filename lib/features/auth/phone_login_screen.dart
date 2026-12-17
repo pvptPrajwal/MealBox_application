@@ -5,7 +5,8 @@ import '../market/design.dart';
 import 'auth_controller.dart';
 
 class PhoneLoginScreen extends ConsumerStatefulWidget {
-  const PhoneLoginScreen({super.key});
+  final bool testNumber;
+  const PhoneLoginScreen({super.key, this.testNumber = false});
   @override
   ConsumerState<PhoneLoginScreen> createState() => _PhoneLoginScreenState();
 }
@@ -21,12 +22,15 @@ class _PhoneLoginScreenState extends ConsumerState<PhoneLoginScreen> {
 
   void submit() {
     if (!form.currentState!.validate() || ref.read(authControllerProvider).isLoading) return;
-    ref.read(authControllerProvider.notifier).submitPhoneNumber('+91${phone.text}');
+    final prefix = widget.testNumber ? '+1' : '+91';
+    ref.read(authControllerProvider.notifier).submitPhoneNumber('$prefix${phone.text}');
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(authControllerProvider);
+    final testing = widget.testNumber;
+    final pattern = testing ? RegExp(r'^[2-9]\d{2}55501\d{2}$') : RegExp(r'^[6-9]\d{9}$');
     return Scaffold(
         body: SafeArea(
             child: Center(
@@ -41,9 +45,13 @@ class _PhoneLoginScreenState extends ConsumerState<PhoneLoginScreen> {
                   child: Image.asset('assets/images/thali.webp',
                       height: 195, excludeFromSemantics: true)),
               const SizedBox(height: 30),
-              const Text('Welcome to MealBox', style: title),
+              Text(testing ? 'Firebase phone test' : 'Welcome to MealBox', style: title),
               small,
-              const Text('Sign in with your mobile number to find home-cooked meals.', style: note),
+              Text(
+                  testing
+                      ? 'Use the fictional number you registered in Firebase. Keep the six-digit test code private.'
+                      : 'Sign in with your mobile number to find home-cooked meals.',
+                  style: note),
               const SizedBox(height: 24),
               TextFormField(
                   controller: phone,
@@ -52,12 +60,15 @@ class _PhoneLoginScreenState extends ConsumerState<PhoneLoginScreen> {
                     FilteringTextInputFormatter.digitsOnly,
                     LengthLimitingTextInputFormatter(10)
                   ],
-                  autofillHints: const [AutofillHints.telephoneNumberNational],
-                  decoration:
-                      const InputDecoration(prefixText: '+91  ', labelText: 'Mobile number'),
-                  validator: (s) => RegExp(r'^[6-9]\d{9}$').hasMatch(s ?? '')
+                  autofillHints: testing ? null : const [AutofillHints.telephoneNumberNational],
+                  decoration: InputDecoration(
+                      prefixText: testing ? '+1  ' : '+91  ',
+                      labelText: testing ? 'Fictional number' : 'Mobile number'),
+                  validator: (s) => pattern.hasMatch(s ?? '')
                       ? null
-                      : 'Enter a valid 10-digit Indian mobile number',
+                      : testing
+                          ? 'Use a US test number ending in 555-0100 to 555-0199'
+                          : 'Enter a valid 10-digit Indian mobile number',
                   onFieldSubmitted: (_) => submit()),
               if (state.error != null) ...[
                 small,
@@ -68,10 +79,16 @@ class _PhoneLoginScreenState extends ConsumerState<PhoneLoginScreen> {
                   width: double.infinity,
                   child: FilledButton(
                       onPressed: state.isLoading ? null : submit,
-                      child: Text(state.isLoading ? 'Sending…' : 'Send OTP'))),
+                      child: Text(state.isLoading
+                          ? 'Please wait…'
+                          : testing
+                              ? 'Start phone test'
+                              : 'Send OTP'))),
               gap,
-              const Text(
-                  'Your phone number is sent to Google Firebase for verification and abuse prevention. SMS charges may apply.',
+              Text(
+                  testing
+                      ? 'This connects to Firebase Authentication. Configured test numbers receive no SMS. Orders and payments are disabled.'
+                      : 'Your phone number is sent to Google Firebase for verification and abuse prevention. SMS charges may apply.',
                   style: note),
             ]),
           )),

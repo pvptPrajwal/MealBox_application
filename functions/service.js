@@ -37,7 +37,7 @@ function marketplace(db, users, now = Date.now) {
         check(existing.customerId === who.uid && existing.mealPlanId === planId &&
           existing.deliveryAddress === address && existing.amount === data.expectedPrice,
           'already-exists', 'Order details changed. Check your orders.');
-        check(!existing.paid && existing.gatewayOrderId, 'failed-precondition',
+        check(existing.paymentMode === gateway.mode && !existing.paid && existing.gatewayOrderId, 'failed-precondition',
           'This checkout has already started. Check your orders.');
         return existing;
       }
@@ -47,7 +47,7 @@ function marketplace(db, users, now = Date.now) {
       const price = quote(plan,kitchen);
       check(price.providerId !== who.providerId,'permission-denied','You cannot order from your own kitchen.');
       check(price.amount === data.expectedPrice, 'failed-precondition','The price changed. Refresh the menu.');
-      const order = {...price, customerId:who.uid, mealPlanId:planId, deliveryAddress:address,
+      const order = {...price, paymentMode:gateway.mode, customerId:who.uid, mealPlanId:planId, deliveryAddress:address,
         createdAt:new Date(now()), status:'creating', paid:false, paused:false,
         remainingMeals:price.count, paymentId:''};
       tx.create(doc,order);
@@ -70,11 +70,12 @@ function marketplace(db, users, now = Date.now) {
     return {key:gateway.key, orderId:key, gatewayOrderId, paise:draft.paise};
   }
 
-  async function capture(key, payment) {
+  async function capture(key, payment, mode) {
     const doc = ref('orders',key);
     return db.runTransaction(async tx => {
       const order = await read(tx,doc);
       check(order, 'not-found');
+      check(order.paymentMode === mode,'failed-precondition');
       checkCapture(order,payment);
       if (order.paid) {
         check(order.paymentId === payment.id, 'already-exists');
@@ -84,7 +85,8 @@ function marketplace(db, users, now = Date.now) {
       const stamp = new Date(now());
       const nextDay = day(stamp.getTime()+86400000);
       const common = {customerId:order.customerId, providerId:order.providerId, orderId:key};
-      tx.create(ref('payments',payment.id),{...common, gateway:'razorpay', gatewayPaymentId:payment.id,
+      tx.create(ref('payments',payment.id),{...common, gateway:'razorpay', paymentMode:mode,
+        gatewayPaymentId:payment.id,
         amount:order.amount,currency:'INR',status:'success',createdAt:stamp});
       tx.update(doc,{paid:true, paymentId:payment.id, status:'pending', nextDay, updatedAt:stamp});
       if (order.count > 1) {
@@ -101,11 +103,12 @@ function marketplace(db, users, now = Date.now) {
     const key = id(data.orderId);
     const order = (await ref('orders',key).get()).data();
     check(order && order.customerId === who.uid && order.gatewayOrderId,'permission-denied');
+    check(order.paymentMode === gateway.mode,'failed-precondition');
     const paymentId = id(data.paymentId);
     checkMac(gateway.secret, order.gatewayOrderId + '|' + paymentId, data.signature);
     const payment = await gateway.payment(paymentId);
     check(payment.id === paymentId, 'failed-precondition');
-    return capture(key,payment);
+    return capture(key,payment,gateway.mode);
   }
 
   async function webhook(raw, signature, secret, gateway) {
@@ -117,7 +120,7 @@ function marketplace(db, users, now = Date.now) {
     if (!binding) return; // Other apps may share this merchant account.
     const record = await gateway.payment(id(payment.id));
     check(record.id === payment.id,'failed-precondition');
-    await capture(binding.orderId,record);
+    await capture(binding.orderId,record,gateway.mode);
   }
 
   async function orderAction(who, data) {
