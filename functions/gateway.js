@@ -1,7 +1,12 @@
 'use strict';
 const {requireThat, Fault} = require('./domain');
 
-function razorpay(key, secret) {
+function razorpay(key, secret, mode = 'test') {
+  // The server selects the environment. A mismatched key must never reach Checkout.
+  requireThat((mode === 'test' || mode === 'live') && typeof key === 'string' &&
+    key.startsWith('rzp_' + mode + '_') && /^rzp_(test|live)_[a-zA-Z0-9]+$/.test(key) &&
+    typeof secret === 'string' && secret.trim().length > 0,
+    'failed-precondition', 'Check the payment environment and credentials.');
   async function request(path, body) {
     const response = await fetch('https://api.razorpay.com/v1/' + path, {
       method:body ? 'POST' : 'GET',
@@ -14,7 +19,7 @@ function razorpay(key, secret) {
     return response.json();
   }
   return {
-    key, secret,
+    key, secret, mode,
     async create(paise, receipt) {
       const result = await request('orders', {amount:paise, currency:'INR', receipt});
       requireThat(/^order_[A-Za-z0-9]+$/.test(result.id) && result.amount === paise &&

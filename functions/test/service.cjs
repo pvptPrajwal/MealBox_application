@@ -26,7 +26,7 @@ test('Firestore transactions provision a kitchen, capture once and advance the s
   await svc.manage(assigned,{action:'publish',title:'Test menu',description:'Rice and dal',
     image:0,price:700,duration:'weekly',mealType:'veg'});
   const plans=await db.collection('meal_plans').where('providerId','==',assigned.providerId).get();
-  const gateway={key:'test',secret:'test-fixture',create:async()=>'order_Test',
+  const gateway={mode:'test',key:'test',secret:'test-fixture',create:async()=>'order_Test',
     payment:async()=>({id:'pay_Test',order_id:'order_Test',currency:'INR',amount:70000,
       captured:true,status:'captured',amount_refunded:0})};
   const {orderId}=await svc.begin(buyer,{address:'12 College Road',requestId:'f'.repeat(32),
