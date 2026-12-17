@@ -17,14 +17,23 @@ class AuthService {
   Future<Result<void>> sendOtp({
     required String phoneNumber,
     required void Function(String verificationId) onCodeSent,
-    required void Function(PhoneAuthCredential credential) onAutoVerified,
+    required void Function() onAutoVerified,
     required void Function(AppFailure failure) onFailed,
   }) async {
     try {
       await _auth.verifyPhoneNumber(
         phoneNumber: phoneNumber,
         timeout: const Duration(seconds: 60),
-        verificationCompleted: onAutoVerified,
+        verificationCompleted: (credential) async {
+          try {
+            await _auth.signInWithCredential(credential);
+            onAutoVerified();
+          } on FirebaseAuthException catch (e) {
+            onFailed(_mapAuthException(e));
+          } catch (_) {
+            onFailed(AppFailure.server());
+          }
+        },
         verificationFailed: (FirebaseAuthException e) {
           onFailed(_mapAuthException(e));
         },

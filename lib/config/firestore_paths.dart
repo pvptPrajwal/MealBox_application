@@ -11,7 +11,8 @@ class FirestorePaths {
   static const String subscriptions = 'subscriptions';
   static const String payments = 'payments';
   static const String reviews = 'reviews';
-  static const String favorites = 'favorites';
+  static const String saved = 'saved';
+  static const String applications = 'applications';
   static const String notifications = 'notifications';
   static const String supportTickets = 'support_tickets';
   static const String categories = 'categories';

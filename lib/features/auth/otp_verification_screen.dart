@@ -32,7 +32,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => ref.read(authControllerProvider.notifier).resetToPhoneEntry(),
+          onPressed: authState.isLoading ? null : () => ref.read(authControllerProvider.notifier).resetToPhoneEntry(),
         ),
       ),
       body: SafeArea(
@@ -63,7 +63,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                     border: OutlineInputBorder(),
                   ),
                   validator: (value) {
-                    if (value == null || value.trim().length != 6) {
+                    if (value == null ||  !RegExp(r'^\d{6}$').hasMatch(value.trim())) {
                       return 'Enter the 6-digit code';
                     }
                     return null;

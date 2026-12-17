@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 class MealPlanModel {
   final String mealPlanId;
   final String providerId;
+  final int image;
   final String title;
   final String description;
   final String mealType; // veg | non_veg | jain | mixed
@@ -18,6 +19,7 @@ class MealPlanModel {
     required this.mealPlanId,
     required this.providerId,
     required this.title,
+    this.image = 0,
     this.description = '',
     this.mealType = 'veg',
     this.duration = 'monthly',
@@ -32,6 +34,7 @@ class MealPlanModel {
     return MealPlanModel(
       mealPlanId: id,
       providerId: map['providerId'] ?? '',
+      image: (map['image'] as int?) ?? 0,
       title: map['title'] ?? '',
       description: map['description'] ?? '',
       mealType: map['mealType'] ?? 'veg',
@@ -47,6 +50,7 @@ class MealPlanModel {
   Map<String, dynamic> toMap() {
     return {
       'providerId': providerId,
+      'image': image,
       'title': title,
       'description': description,
       'mealType': mealType,
