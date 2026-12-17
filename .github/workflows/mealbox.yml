@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mealbox-${{ github.ref }}
+  group: mealbox-ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   android:
@@ -28,6 +28,13 @@ jobs:
       - run: flutter pub get
       - run: dart analyze lib test
       - run: flutter test
+        env:
+          MEALBOX_PREVIEW: "1"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-previews
+          path: build/previews/*.png
+          retention-days: 1
       - name: Configure Gradle on the disposable runner
         run: |
           mkdir -p "$HOME/.gradle/init.d"
@@ -61,5 +68,5 @@ jobs:
           name: backend-lock
           path: functions/package-lock.json
           retention-days: 1
-      - run: npx --yes firebase-tools@15 emulators:exec --project demo-mealbox --only firestore "node --test functions/test/rules.cjs functions/test/service.cjs"
-      - run: npm --prefix functions audit --audit-level=high
+      - run: npx --yes firebase-tools@15 emulators:exec --project demo-mealbox --only firestore,storage "node --test functions/test/rules.cjs functions/test/service.cjs functions/test/storage.cjs"
+      - run: npm --prefix functions audit --audit-level=moderate

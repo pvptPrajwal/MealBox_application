@@ -59,7 +59,7 @@ dart analyze lib test
 flutter test
 npm --prefix functions install
 npm --prefix functions test
-firebase emulators:exec --project demo-mealbox --only firestore "node --test functions/test/rules.cjs functions/test/service.cjs"
+firebase emulators:exec --project demo-mealbox --only "firestore,storage" "node --test functions/test/rules.cjs functions/test/service.cjs functions/test/storage.cjs"
 ```
 
 Emulator tests require Java 21. They use a disposable demo project, fake identities and simulated payment responses. No test performs a real debit.
