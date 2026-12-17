@@ -46,7 +46,7 @@ class AuthController extends StateNotifier<AuthState> {
     state = state.copyWith(isLoading: true, clearError: true, phoneNumber: phoneNumber);
 
     final authService = ref.read(authServiceProvider);
-    await authService.sendOtp(
+    final sent = await authService.sendOtp(
       phoneNumber: phoneNumber,
       onCodeSent: (verificationId) {
         state = state.copyWith(
@@ -55,14 +55,16 @@ class AuthController extends StateNotifier<AuthState> {
           isLoading: false,
         );
       },
-      onAutoVerified: (_) {
-        // Android auto-retrieval; the OTP screen will move forward once
-        // signInWithCredential resolves via authStateChanges.
+      onAutoVerified: () {
+        state = state.copyWith(step: AuthStep.done, isLoading: false);
       },
       onFailed: (failure) {
         state = state.copyWith(isLoading: false, error: failure);
       },
     );
+    if (sent is Failure<void>) {
+      state = state.copyWith(isLoading: false, error: sent.failure);
+    }
   }
 
   Future<void> submitOtp(String smsCode) async {
@@ -77,11 +79,6 @@ class AuthController extends StateNotifier<AuthState> {
 
     await result.when(
       success: (user) async {
-        // Ensure a Firestore profile exists for this user.
-        await ref.read(userRepositoryProvider).createUserIfNotExists(
-              uid: user.uid,
-              phone: user.phoneNumber ?? state.phoneNumber,
-            );
         state = state.copyWith(step: AuthStep.done, isLoading: false);
       },
       failure: (failure) async {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'auth_controller.dart';
 
@@ -32,7 +33,9 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => ref.read(authControllerProvider.notifier).resetToPhoneEntry(),
+          onPressed: authState.isLoading
+              ? null
+              : () => ref.read(authControllerProvider.notifier).resetToPhoneEntry(),
         ),
       ),
       body: SafeArea(
@@ -40,13 +43,15 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
           padding: const EdgeInsets.all(24.0),
           child: Form(
             key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: ListView(
+              shrinkWrap: true,
               children: [
                 Text(
                   'Verify your number',
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
+                  style: Theme.of(context)
+                      .textTheme
+                      .headlineMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -57,13 +62,15 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                 TextFormField(
                   controller: _otpController,
                   keyboardType: TextInputType.number,
+                  autofillHints: const [AutofillHints.oneTimeCode],
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   maxLength: 6,
                   decoration: const InputDecoration(
                     labelText: '6-digit code',
                     border: OutlineInputBorder(),
                   ),
                   validator: (value) {
-                    if (value == null || value.trim().length != 6) {
+                    if (value == null || !RegExp(r'^\d{6}$').hasMatch(value.trim())) {
                       return 'Enter the 6-digit code';
                     }
                     return null;

@@ -1,0 +1,20 @@
+// Resolve Kotlin plugins through the Google mirror on shared CI runners.
+// Flutter's included build forbids injecting new project repositories.
+def centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def useMirror = { repo ->
+    if (repo instanceof MavenArtifactRepository && repo.url.host == 'repo.maven.apache.org') {
+        repo.setUrl(centralMirror)
+    }
+}
+beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        maven { url = centralMirror }
+        google()
+        gradlePluginPortal()
+    }
+    settings.dependencyResolutionManagement.repositories.all(useMirror)
+}
+beforeProject { project ->
+    project.buildscript.repositories.all(useMirror)
+    project.repositories.all(useMirror)
+}

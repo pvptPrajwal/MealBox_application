@@ -1,103 +1,80 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../market/design.dart';
 import 'auth_controller.dart';
 
 class PhoneLoginScreen extends ConsumerStatefulWidget {
   const PhoneLoginScreen({super.key});
-
   @override
   ConsumerState<PhoneLoginScreen> createState() => _PhoneLoginScreenState();
 }
 
 class _PhoneLoginScreenState extends ConsumerState<PhoneLoginScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _phoneController = TextEditingController();
-
+  final form = GlobalKey<FormState>();
+  final phone = TextEditingController();
   @override
   void dispose() {
-    _phoneController.dispose();
+    phone.dispose();
     super.dispose();
   }
 
-  String? _validatePhone(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'Please enter your phone number';
-    }
-    final digitsOnly = value.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digitsOnly.length != 10) {
-      return 'Enter a valid 10-digit phone number';
-    }
-    return null;
-  }
-
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
-    final digitsOnly = _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
-    final e164 = '+91$digitsOnly'; // TODO: make country code configurable
-    ref.read(authControllerProvider.notifier).submitPhoneNumber(e164);
+  void submit() {
+    if (!form.currentState!.validate() || ref.read(authControllerProvider).isLoading) return;
+    ref.read(authControllerProvider.notifier).submitPhoneNumber('+91${phone.text}');
   }
 
   @override
   Widget build(BuildContext context) {
-    final authState = ref.watch(authControllerProvider);
-
+    final state = ref.watch(authControllerProvider);
     return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
+        body: SafeArea(
+            child: Center(
+                child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 480),
+      child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
           child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'Welcome to MealBox',
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Enter your phone number to get started',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                const SizedBox(height: 32),
-                TextFormField(
-                  controller: _phoneController,
+            key: form,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Center(
+                  child: Image.asset('assets/images/thali.webp',
+                      height: 195, excludeFromSemantics: true)),
+              const SizedBox(height: 30),
+              const Text('Welcome to MealBox', style: title),
+              small,
+              const Text('Sign in with your mobile number to find home-cooked meals.', style: note),
+              const SizedBox(height: 24),
+              TextFormField(
+                  controller: phone,
                   keyboardType: TextInputType.phone,
-                  autofillHints: const [AutofillHints.telephoneNumber],
-                  decoration: const InputDecoration(
-                    prefixText: '+91  ',
-                    labelText: 'Phone number',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: _validatePhone,
-                ),
-                if (authState.error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    authState.error!.message,
-                    style: TextStyle(color: Theme.of(context).colorScheme.error),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                SizedBox(
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(10)
+                  ],
+                  autofillHints: const [AutofillHints.telephoneNumberNational],
+                  decoration:
+                      const InputDecoration(prefixText: '+91  ', labelText: 'Mobile number'),
+                  validator: (s) => RegExp(r'^[6-9]\d{9}$').hasMatch(s ?? '')
+                      ? null
+                      : 'Enter a valid 10-digit Indian mobile number',
+                  onFieldSubmitted: (_) => submit()),
+              if (state.error != null) ...[
+                small,
+                Text(state.error!.message, style: const TextStyle(color: orange))
+              ],
+              gap,
+              SizedBox(
                   width: double.infinity,
                   child: FilledButton(
-                    onPressed: authState.isLoading ? null : _submit,
-                    child: authState.isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Send OTP'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+                      onPressed: state.isLoading ? null : submit,
+                      child: Text(state.isLoading ? 'Sending…' : 'Send OTP'))),
+              gap,
+              const Text(
+                  'Your phone number is sent to Google Firebase for verification and abuse prevention. SMS charges may apply.',
+                  style: note),
+            ]),
+          )),
+    ))));
   }
 }

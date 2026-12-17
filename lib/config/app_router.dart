@@ -7,55 +7,40 @@ import '../features/auth/otp_verification_screen.dart';
 import '../features/auth/phone_login_screen.dart';
 import '../features/auth/splash_screen.dart';
 import '../features/home/home_screen.dart';
-import '../features/provider/provider_detail_screen.dart';
-import '../features/provider/provider_list_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final authState = ref.watch(authStateProvider);
-  final authFlowStep = ref.watch(authControllerProvider).step;
-
-  return GoRouter(
+  final refresh = ValueNotifier<int>(0);
+  ref.listen(authStateProvider, (_, next) {
+    if (next.hasValue && next.valueOrNull == null) {
+      ref.read(authControllerProvider.notifier).resetToPhoneEntry();
+    }
+    refresh.value++;
+  });
+  ref.listen(authControllerProvider.select((s) => s.step), (_, __) => refresh.value++);
+  final router = GoRouter(
     initialLocation: '/splash',
-    refreshListenable: _RouterRefreshNotifier(ref),
+    refreshListenable: refresh,
     redirect: (context, state) {
-      final isLoggedIn = authState.valueOrNull != null;
-      final isLoading = authState.isLoading;
-      final currentPath = state.matchedLocation;
-
-      if (isLoading) return '/splash';
-
-      if (!isLoggedIn) {
-        // Not logged in: move between /login and /otp based on OTP flow step.
-        final target = authFlowStep == AuthStep.enterOtp ? '/otp' : '/login';
-        if (currentPath == target) return null;
-        return target;
-      }
-
-      // Logged in: don't let them sit on splash/login/otp.
-      if (currentPath == '/splash' || currentPath == '/login' || currentPath == '/otp') {
-        return '/home';
-      }
-      return null;
+      final auth = ref.read(authStateProvider);
+      final step = ref.read(authControllerProvider).step;
+      final otp = step == AuthStep.enterOtp || step == AuthStep.verifying;
+      final target = auth.isLoading
+          ? '/splash'
+          : auth.valueOrNull != null
+              ? '/home'
+              : otp
+                  ? '/otp'
+                  : '/login';
+      return state.matchedLocation == target ? null : target;
     },
     routes: [
-      GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
-      GoRoute(path: '/login', builder: (context, state) => const PhoneLoginScreen()),
-      GoRoute(path: '/otp', builder: (context, state) => const OtpVerificationScreen()),
-      GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
-      GoRoute(path: '/providers', builder: (context, state) => const ProviderListScreen()),
-      GoRoute(
-        path: '/providers/:id',
-        builder: (context, state) => ProviderDetailScreen(providerId: state.pathParameters['id']!),
-      ),
+      GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
+      GoRoute(path: '/login', builder: (_, __) => const PhoneLoginScreen()),
+      GoRoute(path: '/otp', builder: (_, __) => const OtpVerificationScreen()),
+      GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
     ],
   );
+  ref.onDispose(router.dispose);
+  ref.onDispose(refresh.dispose);
+  return router;
 });
-
-/// Bridges Riverpod state changes into something go_router's `refreshListenable`
-/// can listen to, so navigation reacts automatically to auth + OTP step changes.
-class _RouterRefreshNotifier extends ChangeNotifier {
-  _RouterRefreshNotifier(Ref ref) {
-    ref.listen(authStateProvider, (_, __) => notifyListeners());
-    ref.listen(authControllerProvider, (_, __) => notifyListeners());
-  }
-}
