@@ -17,6 +17,13 @@ void main() {
         ..addFont(rootBundle.load('assets/fonts/DMSans_400Regular.ttf'))
         ..addFont(rootBundle.load('assets/fonts/DMSans_700Bold.ttf'));
       await font.load();
+      final sdk = Platform.environment['FLUTTER_ROOT'];
+      final icons = File('$sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+      if (sdk != null && icons.existsSync()) {
+        final material = FontLoader('MaterialIcons')
+          ..addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync())));
+        await material.load();
+      }
     });
     if (Platform.environment['MEALBOX_PREVIEW'] == '1') {
       await tester.pumpWidget(const MaterialApp(home: Scaffold(body: Text('Loading preview'))));

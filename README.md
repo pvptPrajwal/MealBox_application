@@ -34,7 +34,7 @@ The live build targets Android and iOS. Stage the full flow in a non-production 
 
 ```powershell
 $project = "YOUR_STAGING_PROJECT_ID"
-npm --prefix functions install
+npm --prefix functions ci
 firebase functions:secrets:set RAZORPAY_KEY_ID --project $project
 firebase functions:secrets:set RAZORPAY_KEY_SECRET --project $project
 firebase functions:secrets:set RAZORPAY_WEBHOOK_SECRET --project $project
@@ -57,7 +57,7 @@ node functions/grant-admin.cjs $project "VERIFIED_STAFF_UID" --grant-admin
 flutter pub get
 dart analyze lib test
 flutter test
-npm --prefix functions install
+npm --prefix functions ci
 npm --prefix functions test
 firebase emulators:exec --project demo-mealbox --only "firestore,storage" "node --test functions/test/rules.cjs functions/test/service.cjs functions/test/storage.cjs"
 ```

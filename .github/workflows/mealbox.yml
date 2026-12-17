@@ -40,6 +40,9 @@ jobs:
           mkdir -p "$HOME/.gradle/init.d"
           cp tool/ci-mirror.gradle "$HOME/.gradle/init.d/"
           echo 'org.gradle.workers.max=3' >> "$HOME/.gradle/gradle.properties"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
       - run: flutter build apk --debug --dart-define=MEALBOX_MODE=demo
       - uses: actions/upload-artifact@v4
         with:
@@ -60,13 +63,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - run: npm --prefix functions install --ignore-scripts
+      - run: npm --prefix functions ci --ignore-scripts
       - run: npm --prefix functions test
       - run: node -e "require('./functions/index.js')"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: backend-lock
-          path: functions/package-lock.json
-          retention-days: 1
       - run: npx --yes firebase-tools@15 emulators:exec --project demo-mealbox --only firestore,storage "node --test functions/test/rules.cjs functions/test/service.cjs functions/test/storage.cjs"
       - run: npm --prefix functions audit --audit-level=moderate
