@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'auth_controller.dart';
 
@@ -40,9 +41,8 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
           padding: const EdgeInsets.all(24.0),
           child: Form(
             key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: ListView(
+              shrinkWrap: true,
               children: [
                 Text(
                   'Verify your number',
@@ -57,13 +57,15 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                 TextFormField(
                   controller: _otpController,
                   keyboardType: TextInputType.number,
+                  autofillHints: const [AutofillHints.oneTimeCode],
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   maxLength: 6,
                   decoration: const InputDecoration(
                     labelText: '6-digit code',
                     border: OutlineInputBorder(),
                   ),
                   validator: (value) {
-                    if (value == null ||  !RegExp(r'^\d{6}$').hasMatch(value.trim())) {
+                    if (value == null || !RegExp(r'^\d{6}$').hasMatch(value.trim())) {
                       return 'Enter the 6-digit code';
                     }
                     return null;

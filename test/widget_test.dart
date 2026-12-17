@@ -28,6 +28,8 @@ void main() {
     await tester.tap(find.text('View meal  →'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField),'12 College Road, Example City');
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(find.text('Place demo order'),find.byType(ListView),const Offset(0,-200));
     await tester.ensureVisible(find.text('Place demo order'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Place demo order'));

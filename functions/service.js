@@ -45,6 +45,7 @@ function marketplace(db, users, now = Date.now) {
       check(plan, 'not-found', 'This meal is no longer available.');
       const kitchen = await read(tx, ref('providers',plan.providerId));
       const price = quote(plan,kitchen);
+      check(price.providerId !== who.providerId,'permission-denied','You cannot order from your own kitchen.');
       check(price.amount === data.expectedPrice, 'failed-precondition','The price changed. Refresh the menu.');
       const order = {...price, customerId:who.uid, mealPlanId:planId, deliveryAddress:address,
         createdAt:new Date(now()), status:'creating', paid:false, paused:false,
