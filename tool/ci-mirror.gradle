@@ -1,15 +1,20 @@
-// Shared CI runners can hit Maven Central's anonymous request quota.
-// Resolve Central dependencies via the Google mirror first, including
-// Kotlin plugins in Flutter's included Gradle build.
+// Resolve Kotlin plugins through the Google mirror on shared CI runners.
+// Flutter's included build forbids injecting new project repositories.
 def centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def useMirror = { repo ->
+    if (repo instanceof MavenArtifactRepository && repo.url.host == 'repo.maven.apache.org') {
+        repo.setUrl(centralMirror)
+    }
+}
 beforeSettings { settings ->
     settings.pluginManagement.repositories {
         maven { url = centralMirror }
         google()
         gradlePluginPortal()
     }
+    settings.dependencyResolutionManagement.repositories.all(useMirror)
 }
-beforeProject { p ->
-    p.buildscript.repositories.maven { url = centralMirror }
-    p.repositories.maven { url = centralMirror }
+beforeProject { project ->
+    project.buildscript.repositories.all(useMirror)
+    project.repositories.all(useMirror)
 }
