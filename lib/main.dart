@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'config/app_router.dart';
+import 'features/auth/phone_test_screen.dart';
 import 'features/market/design.dart';
 import 'features/market/market.dart';
 import 'repositories/demo_repository.dart';
@@ -20,13 +22,23 @@ Future<void> main() async {
     return;
   }
   try {
-    if (mode != 'live') throw StateError('Unknown mode');
+    const phoneTest = mode == 'phoneTest' && kDebugMode;
+    if (mode != 'live' && !phoneTest) throw StateError('Unknown mode');
     // Native Android/iOS configuration is provisioned outside source control.
     await Firebase.initializeApp();
     await FirebaseAppCheck.instance.activate(
       androidProvider: AndroidProvider.playIntegrity,
       appleProvider: AppleProvider.appAttestWithDeviceCheckFallback,
     );
+    if (phoneTest) {
+      runApp(ProviderScope(
+          child: MaterialApp(
+              title: 'MealBox • Phone test',
+              theme: mealTheme,
+              debugShowCheckedModeBanner: false,
+              home: const PhoneTestScreen())));
+      return;
+    }
     FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: false);
     runApp(const ProviderScope(child: MealBoxApp()));
   } catch (_) {

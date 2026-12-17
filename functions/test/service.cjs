@@ -33,7 +33,13 @@ test('Firestore transactions provision a kitchen, capture once and advance the s
     mealPlanId:plans.docs[0].id,expectedPrice:700},gateway);
   const proof={orderId,paymentId:'pay_Test',signature:createHmac('sha256',gateway.secret)
     .update('order_Test|pay_Test').digest('hex')};
-  await Promise.all([svc.verify(buyer,proof,gateway),svc.verify(buyer,proof,gateway)]);
+  const body=Buffer.from(JSON.stringify({event:'payment.captured',
+    payload:{payment:{entity:await gateway.payment()}}}));
+  const hookSecret='fixture-only-webhook';
+  const signature=createHmac('sha256',hookSecret).update(body).digest('hex');
+  await Promise.all([svc.verify(buyer,proof,gateway),svc.webhook(body,signature,hookSecret,gateway)]);
+  await svc.verify(buyer,proof,gateway);
+  assert.equal((await db.doc('payments/pay_Test').get()).get('paymentMode'),'test');
   const notices=await db.collection('notifications').where('userId','==',buyer.uid).get();
   assert.equal(notices.size,1);
   const subscription=db.doc('subscriptions/'+orderId);

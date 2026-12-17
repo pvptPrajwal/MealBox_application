@@ -4,7 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'auth_controller.dart';
 
 class OtpVerificationScreen extends ConsumerStatefulWidget {
-  const OtpVerificationScreen({super.key});
+  final bool testNumber;
+  const OtpVerificationScreen({super.key, this.testNumber = false});
 
   @override
   ConsumerState<OtpVerificationScreen> createState() => _OtpVerificationScreenState();
@@ -55,14 +56,17 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Enter the code sent to ${authState.phoneNumber}',
+                  widget.testNumber
+                      ? 'Enter the six-digit code you configured in Firebase.'
+                      : 'Enter the code sent to ${authState.phoneNumber}',
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 32),
                 TextFormField(
                   controller: _otpController,
                   keyboardType: TextInputType.number,
-                  autofillHints: const [AutofillHints.oneTimeCode],
+                  autofillHints: widget.testNumber ? null : const [AutofillHints.oneTimeCode],
+                  obscureText: true,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   maxLength: 6,
                   decoration: const InputDecoration(

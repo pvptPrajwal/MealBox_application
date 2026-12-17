@@ -23,6 +23,25 @@ For an APK, run `flutter build apk --debug --dart-define=MEALBOX_MODE=demo`. The
 
 Demo orders, reviews and kitchen changes reset on restart. Sample names, ratings and illustrations are fictional. Demo mode does not send an OTP, create a Firebase session or take a payment.
 
+## Test Android sign-in on Spark
+
+For a no-SMS check, use a dedicated Android emulator and a Firebase project used only for development. A configured test number creates a real Auth user. Never give it admin or kitchen privileges. The debug-only `phoneTest` path stops after Firebase sign-in. It does not write a profile or start checkout.
+
+1. Check that [the registered Android app](https://console.firebase.google.com/project/mealbox-e52f1/settings/general) belongs to your development project and uses `com.example.mealbox`. Register the SHA-1 and SHA-256 fingerprints from your own debug signing certificate. If needed, build the demo once to create the local debug keystore. The usual Windows command is `keytool -list -v -alias androiddebugkey -keystore "$HOME/.android/debug.keystore" -storepass android`.
+2. Open [Authentication → Sign-in method](https://console.firebase.google.com/project/mealbox-e52f1/authentication/providers). Enable Phone after reviewing Google's terms. Under **Phone numbers for testing**, register a fictional US number in the reserved 555-0100 through 555-0199 range with a valid area code and a private random six-digit code. Save both settings. Keep the pair out of screenshots, source, logs and chat.
+3. Start an Android Studio virtual device with Google Play. In PowerShell, use the following commands from the repository root with the Firebase CLI and Flutter installed.
+
+```powershell
+firebase login
+.\tool\start-phone-test.ps1
+```
+
+The script checks an existing ignored Android config or retrieves it from Firebase. It refuses the wrong project, app ID or package name. Use `-PrepareOnly` to stop before launching Flutter. If you already have the matching config in place, the direct command is `flutter run --debug --dart-define=MEALBOX_MODE=phoneTest`.
+
+4. Enter the ten national digits. Try an incorrect code first, then the configured code. Look for **Firebase sign-in verified**, check the user in Authentication and sign out. Remove the test number and test user when finished. If the project enforces App Check and the emulator cannot attest, use a registered device and supported distribution channel. Keep enforcement enabled.
+
+This check does not verify carrier delivery. Real verification SMS and deploying Cloud Functions require Blaze. For real SMS, use the live build on a phone, a consented +91 number and an SMS policy allowing India. Confirm app verification and Firestore rules before using real customer data.
+
 ## Configure a separate staging project
 
 The live build targets Android and iOS. Stage the full flow in a non-production Firebase project first. Each command below takes an explicit project ID because the repository already contains a Firebase project alias.
@@ -41,15 +60,16 @@ firebase functions:secrets:set RAZORPAY_WEBHOOK_SECRET --project $project
 firebase deploy --only "firestore:rules,firestore:indexes,storage,functions" --project $project
 ```
 
-5. Configure automatic payment capture and the `payment.captured` event in Razorpay. Use the deployed razorpayWebhook URL printed by the CLI and the same dedicated webhook secret. Callables run in asia-south1. The endpoint verifies the original raw body. Test the payment callback and webhook independently, including a closed app during checkout.
-6. For Android release signing, create the ignored `android/key.properties` file with storeFile, storePassword, keyAlias and keyPassword. Store the keystore outside the checkout. The Gradle file does not fall back to a debug key for releases. Use `flutter build appbundle --release --dart-define=MEALBOX_MODE=live` for an Android test track. The corresponding iOS command is `flutter build ipa --release --dart-define=MEALBOX_MODE=live`. A live initialization failure never switches to demo.
-7. Sign in once with a dedicated staff phone so an active profile exists. Verify that person's UID independently in Firebase Authentication. From a trusted operator machine with Application Default Credentials, run the following once and sign in again. The script is privileged. Keep operator credentials off user devices.
+5. Keep staging isolated from real orders. The default server setting `RAZORPAY_MODE=test` accepts only test key IDs. The live Flutter build can use this staging backend. Test orders create staging subscriptions. Never share these with production. The server rejects pending orders that lack a mode or belong to another mode. Reconcile older pending orders before rollout. A separate production deployment needs `RAZORPAY_MODE=live` in its project-specific Functions environment file, matching live keys and a separate webhook secret.
+6. Configure automatic payment capture and the `payment.captured` event in Razorpay. Use the deployed razorpayWebhook URL printed by the CLI and the same dedicated webhook secret. Callables run in asia-south1. The endpoint verifies the original raw body. Test the payment callback and webhook independently, including a closed app during checkout.
+7. For Android release signing, create the ignored `android/key.properties` file with storeFile, storePassword, keyAlias and keyPassword. Store the keystore outside the checkout. The Gradle file does not fall back to a debug key for releases. Use `flutter build appbundle --release --dart-define=MEALBOX_MODE=live` for an Android test track. The corresponding iOS command is `flutter build ipa --release --dart-define=MEALBOX_MODE=live`. A live initialization failure never switches to demo.
+8. Sign in once with a dedicated staff phone so an active profile exists. Verify that person's UID independently in Firebase Authentication. From a trusted operator machine with Application Default Credentials, run the following once and sign in again. The script is privileged. Keep operator credentials off user devices.
 
 ```powershell
 node functions/grant-admin.cjs $project "VERIFIED_STAFF_UID" --grant-admin
 ```
 
-8. Use a separate customer phone to submit the kitchen name and public service area. Verify the business independently before the administrator taps Approve. Sign the kitchen account out and back in, then publish a plan. Use another customer for a test purchase. Check the amount, first delivery date, entitlement and notifications from both roles.
+9. Use a separate customer phone to submit the kitchen name and public service area. Verify the business independently before the administrator taps Approve. Sign the kitchen account out and back in, then publish a plan. Use another customer for a test purchase. Check the amount, first delivery date, entitlement and notifications from both roles.
 
 ## Tests
 
@@ -59,10 +79,10 @@ dart analyze lib test
 flutter test
 npm --prefix functions ci
 npm --prefix functions test
-firebase emulators:exec --project demo-mealbox --only "firestore,storage" "node --test functions/test/rules.cjs functions/test/service.cjs functions/test/storage.cjs"
+firebase emulators:exec --project demo-mealbox --only "auth,firestore,storage" "node --test functions/test/phone.cjs functions/test/rules.cjs functions/test/service.cjs functions/test/storage.cjs"
 ```
 
-Emulator tests require Java 21. They use a disposable demo project, fake identities and simulated payment responses. No test performs a real debit.
+Emulator tests require Java 21. The Auth emulator supplies a local code. The test submits wrong and correct codes, then uses the issued ID token against Firestore rules. Payment tests use simulated responses and race a signed webhook against a client confirmation. No test performs a real debit.
 
 ## What the first version covers
 
